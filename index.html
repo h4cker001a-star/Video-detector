@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video Recorder</title>
+  <style>
+    body { font-family: Arial; text-align:center; margin:0; padding:0; background: linear-gradient(45deg,#1e3c72,#2a5298); color:white; }
+    #video, #preview { width: 80%; border-radius:20px; margin:20px 0; }
+    #preview { display:none; }
+    button { padding:12px 20px; margin:10px; border:none; border-radius:10px; cursor:pointer; font-size:16px; }
+    button:hover { opacity:0.8; }
+  </style>
+</head>
+<body>
+
+<h1>📹 Record Your Video</h1>
+<video id="video" autoplay muted></video><br>
+<video id="preview" controls></video><br>
+
+<button onclick="startRecording()">Start Recording</button>
+<button onclick="stopRecording()">Stop & Save</button>
+<button onclick="goAdmin()">Go to Admin</button>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBMnUcvF9nXop2yhIsqV7HNQghow-zXoFw",
+  authDomain: "nuramy-c5e24.firebaseapp.com",
+  projectId: "nuramy-c5e24",
+  storageBucket: "nuramy-c5e24.appspot.com",
+  messagingSenderId: "234374913110",
+  appId: "1:234374913110:web:0f3d64b15118aee9c82ff7",
+  measurementId: "G-FQ6HCT44VR"
+};
+
+const app = initializeApp(firebaseConfig);
+const storage = getStorage(app);
+const db = getFirestore(app);
+const auth = getAuth(app);
+
+// Only allow signed-in users
+onAuthStateChanged(auth, user => {
+  if(!user) window.location.href = "login.html";
+});
+
+let mediaRecorder, recordedChunks = [];
+const video = document.getElementById("video");
+const preview = document.getElementById("preview");
+
+// Start webcam for mirror preview
+navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then(stream => {
+    video.srcObject = stream;
+    video.style.transform = "scaleX(-1)"; // mirror effect
+    mediaRecorder = new MediaRecorder(stream);
+
+    mediaRecorder.ondataavailable = e => {
+        if(e.data.size>0) recordedChunks.push(e.data);
+    };
+
+    mediaRecorder.onstop = async () => {
+        if(recordedChunks.length===0) return;
+
+        const blob = new Blob(recordedChunks, { type: "video/webm" });
+        const filename = "videos/video_" + Date.now() + ".webm";
+        const storageRef = ref(storage, filename);
+
+        await uploadBytes(storageRef, blob);
+        const downloadURL = await getDownloadURL(storageRef);
+
+        await addDoc(collection(db, "videos"), {
+            url: downloadURL,
+            storagePath: filename,
+            createdAt: serverTimestamp()
+        });
+
+        // Show preview of recorded video
+        preview.src = URL.createObjectURL(blob);
+        preview.style.display = "block";
+        alert("✅ Video uploaded!");
+        recordedChunks = [];
+    };
+});
+
+window.startRecording = () => { recordedChunks=[]; mediaRecorder.start(); alert("Recording started!"); };
+window.stopRecording = () => { mediaRecorder.stop(); };
+window.goAdmin = () => { window.location.href="admin.html"; };
+</script>
+
+</body>
+</html>

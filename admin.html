@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Admin Panel - Video Manager</title>
+  <style>
+    body{background: linear-gradient(45deg,#1e3c72,#2a5298); font-family: Arial; color:white; text-align:center; margin:0; padding:0;}
+    h1{margin-top:30px;}
+    .video-card{background: rgba(255,255,255,0.1); padding:20px; margin:20px auto; width:70%; border-radius:20px; box-shadow:0 5px 10px black;}
+    video{width:80%; border-radius:15px; margin-bottom:10px;}
+    button{padding:10px 20px; margin-top:10px; border:none; border-radius:10px; background:red; color:white; cursor:pointer; font-size:16px;}
+    button:hover{background:darkred;}
+    #logoutBtn{position:fixed;top:10px;right:10px;background:black;}
+  </style>
+</head>
+<body>
+
+<h1>🔥 Admin Video Dashboard</h1>
+<button id="logoutBtn">Logout</button>
+<div id="videoContainer"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getStorage, ref, deleteObject } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBMnUcvF9nXop2yhIsqV7HNQghow-zXoFw",
+  authDomain: "nuramy-c5e24.firebaseapp.com",
+  projectId: "nuramy-c5e24",
+  storageBucket: "nuramy-c5e24.appspot.com",
+  messagingSenderId: "234374913110",
+  appId: "1:234374913110:web:0f3d64b15118aee9c82ff7",
+  measurementId: "G-FQ6HCT44VR"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const storage = getStorage(app);
+const auth = getAuth(app);
+
+onAuthStateChanged(auth, user => { if(!user) window.location.href="login.html"; });
+
+document.getElementById("logoutBtn").addEventListener("click", async ()=>{ await signOut(auth); window.location.href="login.html"; });
+
+async function loadVideos(){
+  const container = document.getElementById("videoContainer");
+  container.innerHTML="";
+  const querySnapshot = await getDocs(collection(db,"videos"));
+  querySnapshot.forEach(docData=>{
+    const data=docData.data();
+    const card=document.createElement("div");
+    card.className="video-card";
+
+    const videoEl=document.createElement("video");
+    videoEl.src=data.url;
+    videoEl.controls=true;
+
+    const date=document.createElement("p");
+    date.innerText = data.createdAt?.seconds ? "Uploaded: "+new Date(data.createdAt.seconds*1000).toLocaleString() : "Uploaded: Unknown";
+
+    const deleteBtn=document.createElement("button");
+    deleteBtn.innerText="Delete Video";
+    deleteBtn.onclick=async ()=>{
+      try{
+        await deleteObject(ref(storage,data.storagePath));
+        await deleteDoc(doc(db,"videos",docData.id));
+        alert("Video Deleted!");
+        loadVideos();
+      }catch(err){ console.error(err); alert("Failed to delete video."); }
+    };
+
+    card.appendChild(videoEl);
+    card.appendChild(date);
+    card.appendChild(deleteBtn);
+    container.appendChild(card);
+  });
+}
+
+loadVideos();
+</script>
+</body>
+</html>
